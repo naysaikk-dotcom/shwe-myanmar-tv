@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<title>Shwe Myanmar Live TV</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;padding:15px;
+background:#101014;color:white;
+font-family:Arial,sans-serif
+}
+h1{
+text-align:center;color:#ff452c;
+font-size:26px
+}
+p{text-align:center;color:#aaa}
+video{
+width:100%;aspect-ratio:16/9;
+background:#000;border-radius:12px
+}
+#now{
+text-align:center;color:#ff563d
+}
+.tabs{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+gap:8px;margin:15px 0
+}
+button{
+background:#22232b;color:white;
+border:1px solid #444;
+border-radius:8px;padding:12px;
+cursor:pointer;font-size:14px
+}
+button:hover,.selected,.active{
+background:#c92718;
+border-color:#ff452c
+}
+select,input{
+width:100%;padding:14px;
+margin:6px 0;background:#22232b;
+color:white;border:1px solid #444;
+border-radius:8px;font-size:16px
+}
+#status{
+padding:12px;color:#ffca65;
+text-align:center
+}
+#channels{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(135px,1fr));
+gap:10px;margin-top:15px;
+max-height:850px;overflow:auto
+}
+.channel{
+min-height:110px;
+text-align:center;
+padding:15px 8px
+}
+.channel img{
+width:75px;height:50px;
+object-fit:contain;
+margin-bottom:8px
+}
+.name{
+font-size:14px;
+overflow-wrap:anywhere
+}
+.controls{
+display:flex;gap:8px;
+margin:10px 0
+}
+.controls button{flex:1}
+footer{
+text-align:center;color:#999;
+padding:25px 0;font-size:13px
+}
+@media(max-width:600px){
+h1{font-size:20px}
+body{padding:8px}
+.tabs{
+grid-template-columns:repeat(2,1fr)
+}
+#channels{
+grid-template-columns:repeat(2,1fr)
+}
+}
+#external a,#fallback a{display:block;background:#22232b;color:white;border:1px solid #444;border-radius:8px;padding:12px;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+#external a:hover,#fallback a:hover{background:#c92718}
+#largeExit,#largeNotice{display:none}
+body.large-mode{padding:0;background:#000}
+body.large-mode #player{display:block;position:static;width:100%;height:calc(100dvh - 85px);aspect-ratio:auto;object-fit:contain;border-radius:0;background:#000}
+body.large-mode #largeExit{display:block;margin:8px auto;background:#c92718;color:white}
+body.large-mode #largeNotice{display:block;padding:4px 8px;margin:0;color:#ffca65;font-size:12px}
+body.large-mode > :not(#player):not(#largeExit):not(#largeNotice):not(script){display:none!important}
+video:-webkit-full-screen{width:100%;height:100%;object-fit:contain;border-radius:0;background:#000}
+video:fullscreen{width:100%;height:100%;object-fit:contain;border-radius:0;background:#000}
+</style>
+</head>
+<body>
+
+<h1>🔴 SHWE MYANMAR LIVE TV</h1>
+<p>မြန်မာနှင့် နိုင်ငံတကာ ရုပ်သံလိုင်းများ • V3.4</p>
+
+<video id="player" controls playsinline></video>
+<p id="largeNotice">Native full screen unavailable. Large view only.</p>
+<button id="largeExit" type="button">✕ Exit Large Screen / ပြန်ထွက်ရန်</button>
+
+<h3 id="now">TV Channel ရွေးချယ်ပါ</h3><div id="fallback" hidden></div>
+
+<div class="controls">
+<button id="stop">■ Stop</button>
+<button id="full">⛶ Full Screen</button>
+</div>
+
+<div class="tabs" id="tabs">
+<button data-type="country" data-value="mm" class="selected">🇲🇲 Myanmar TV</button>
+<button data-type="all">🌎 Worldwide</button>
+<button data-type="category" data-value="movies">🎬 Movies</button>
+<button data-type="category" data-value="news">📰 News</button>
+<button data-type="category" data-value="music">🎵 Music</button>
+<button data-type="category" data-value="sports">⚽ Sports</button>
+<button data-type="category" data-value="documentary">🐘 Documentary</button>
+<button data-type="category" data-value="kids">🧸 Kids</button>
+<button data-type="category" data-value="entertainment">📺 Entertainment</button>
+<button data-type="category" data-value="series">🎞️ Series</button>
+<button data-type="category" data-value="education">📚 Education</button>
+<button data-type="category" data-value="culture">🎭 Culture</button>
+</div>
+
+<select id="country">
+<option value="mm">🇲🇲 Myanmar</option>
+<option value="all">🌎 Worldwide</option>
+<option value="us">🇺🇸 USA</option>
+<option value="gb">🇬🇧 United Kingdom</option>
+<option value="th">🇹🇭 Thailand</option>
+<option value="sg">🇸🇬 Singapore</option>
+<option value="my">🇲🇾 Malaysia</option>
+<option value="jp">🇯🇵 Japan</option>
+<option value="kr">🇰🇷 South Korea</option>
+<option value="cn">🇨🇳 China</option>
+<option value="in">🇮🇳 India</option>
+<option value="vn">🇻🇳 Vietnam</option>
+<option value="ph">🇵🇭 Philippines</option>
+<option value="id">🇮🇩 Indonesia</option>
+<option value="au">🇦🇺 Australia</option>
+<option value="ca">🇨🇦 Canada</option>
+<option value="fr">🇫🇷 France</option>
+<option value="de">🇩🇪 Germany</option>
+<option value="it">🇮🇹 Italy</option>
+<option value="es">🇪🇸 Spain</option>
+<option value="tw">🇹🇼 Taiwan</option>
+<option value="hk">🇭🇰 Hong Kong</option>
+</select>
+
+<input id="search" placeholder="🔍 Search TV Channel...">
+
+<div id="status">Loading channels...</div>
+<div id="channels"></div>
+<section id="external" style="margin-top:20px">
+<h3>🌐 အခြားကြည့်ရှုရန် • External websites</h3>
+<p>အောက်ပါလိုင်းများကို သက်ဆိုင်ရာ Website တွင် ဖွင့်ကြည့်နိုင်ပါသည်။</p>
+<div class="tabs">
+<a href="https://www.pyoneplay.com/livetv" target="_blank" rel="noopener noreferrer">MRTV-4 • Channel 7 • Maharbawdi ↗</a>
+<a href="https://channelkmyanmar.com/v2/" target="_blank" rel="noopener noreferrer">Channel K Official ↗</a>
+<a href="https://myanmartvchannels.com/channels/channelk/" target="_blank" rel="noopener noreferrer">Channel K • Alternative ↗</a>
+<a href="https://globalradiotv.com/en/country/myanmar-burma-mm/tv/" target="_blank" rel="noopener noreferrer">5 Plus • Channel 9 • Myanmar TV directory ↗</a>
+<a href="https://tubitv.com/" target="_blank" rel="noopener noreferrer">Tubi ↗</a>
+<a href="https://watch.plex.tv/" target="_blank" rel="noopener noreferrer">Plex ↗</a>
+</div></section>
+
+<footer>
+© 2026 ရွှေမြန်မာ အပန်းဖြေကမ္ဘာ
+</footer>
+
+<script>
+const base="https://iptv-org.github.io/iptv/";
+const video=document.getElementById("player");
+const status=document.getElementById("status");
+const grid=document.getElementById("channels");
+const country=document.getElementById("country");
+const search=document.getElementById("search");
+const now=document.getElementById("now");
+
+let channels=[];
+let hls=null;
+let requestId=0;
+let playbackId=0;
+let currentUrl="";
+let loading=false;
+
+async function loadChannels(type,value){
+const id=++requestId;
+channels=[];
+loading=true;
+search.value="";
+grid.replaceChildren();
+status.textContent="Loading TV Channels...";
+
+let url=base+"index.m3u";
+
+if(type==="country"){
+url=base+"countries/"+value+".m3u";
+}
+if(type==="category"){
+url=base+"categories/"+value+".m3u";
+}
+
+try{
+const res=await fetch(url);
+if(!res.ok)throw new Error("Playlist unavailable");
+const data=await res.text();
+
+if(id!==requestId)return;
+
+let item=null;
+const seen=new Set();
+
+for(const raw of data.split(/\r?\n/)){
+const line=raw.trim();
+
+if(line.startsWith("#EXTINF:")){
+const logo=line.match(/tvg-logo="([^"]*)"/);
+const group=line.match(/group-title="([^"]*)"/);
+
+item={
+name:line.substring(line.lastIndexOf(",")+1).trim(),
+logo:logo?logo[1]:"",
+group:group?group[1]:""
+};
+
+}else if(item && /^https?:\/\//i.test(line)){
+item.url=line;
+
+if(line.startsWith("https://") && !seen.has(line)){
+channels.push(item);
+seen.add(line);
+}
+item=null;
+}
+}
+
+loading=false;
+render();
+
+}catch(e){
+if(id===requestId){
+loading=false;
+status.textContent="Cannot load playlist. Try another category.";
+}
+}
+}
+
+function render(){
+if(loading)return;
+
+grid.replaceChildren();
+
+const q=search.value.toLowerCase().trim();
+
+const list=channels.filter(c=>
+(c.name+" "+c.group).toLowerCase().includes(q)
+);
+
+status.textContent=list.length+" HTTPS Channels found";
+
+if(list.length===0){
+status.textContent="No channels found.";
+}
+
+for(const c of list.slice(0,500)){
+const card=document.createElement("button");
+
+card.className="channel";
+if(c.url===currentUrl)card.classList.add("active");
+
+const icon=document.createElement("div");
+icon.textContent="📺";
+icon.style.fontSize="30px";
+
+if(c.logo.startsWith("https://")){
+const img=document.createElement("img");
+img.src=c.logo;
+img.loading="lazy";
+img.onerror=()=>img.replaceWith(icon);
+card.appendChild(img);
+}else{
+card.appendChild(icon);
+}
+
+const name=document.createElement("div");
+name.className="name";
+name.textContent=c.name;
+card.appendChild(name);
+
+card.onclick=()=>{
+document.querySelectorAll(".channel.active")
+.forEach(x=>x.classList.remove("active"));
+
+card.classList.add("active");
+playChannel(c);
+};
+
+grid.appendChild(card);
+}
+
+if(list.length>500){
+status.textContent=list.length+" channels. Search to find more.";
+}
+}
+
+function clearPlayer(){
+playbackId++;
+
+if(hls){
+hls.destroy();
+hls=null;
+}
+
+video.pause();
+video.removeAttribute("src");
+video.load();
+}
+
+function showFallback(c){
+const box=document.getElementById("fallback");
+box.replaceChildren();box.hidden=true;
+let url="";
+if(/channel\s*k\b/i.test(c.name))url="https://myanmartvchannels.com/channels/channelk/";
+else if(/5\s*plus|channel\s*9/i.test(c.name))url="https://globalradiotv.com/en/country/myanmar-burma-mm/tv/";
+if(url){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="အခြား Website တွင် ကြည့်ရန် ↗";box.appendChild(a);box.hidden=false;}
+}
+function playChannel(c){
+showFallback(c);
+clearPlayer();
+
+const id=playbackId;
+currentUrl=c.url;
+
+now.textContent="🔴 "+c.name;
+status.textContent="Connecting...";
+
+const attemptPlay=()=>{
+if(id!==playbackId)return;
+
+video.play().catch(()=>{
+if(id===playbackId){
+status.textContent="Press Play on the video.";
+}
+});
+};
+
+if(window.Hls && Hls.isSupported() &&
+/\.m3u8(?:$|[?#])/i.test(c.url)){
+
+const instance=new Hls();
+hls=instance;
+
+instance.loadSource(c.url);
+instance.attachMedia(video);
+
+instance.on(Hls.Events.MANIFEST_PARSED,attemptPlay);
+
+instance.on(Hls.Events.ERROR,(event,data)=>{
+if(data.fatal && id===playbackId){
+status.textContent="Channel unavailable or blocked. Try another.";
+instance.destroy();
+if(hls===instance)hls=null;
+}
+});
+
+}else{
+video.src=c.url;
+attemptPlay();
+}
+}
+
+video.addEventListener("playing",()=>{
+status.textContent="🔴 LIVE • Now Playing";
+});
+
+video.addEventListener("error",()=>{
+if(currentUrl){
+status.textContent="Cannot play this channel. Try another.";
+}
+});
+
+document.getElementById("stop").onclick=()=>{
+ document.body.classList.remove("large-mode");
+currentUrl="";
+document.getElementById("fallback").hidden=true;
+clearPlayer();
+now.textContent="TV Channel ရွေးချယ်ပါ";
+status.textContent="Playback stopped";
+
+document.querySelectorAll(".channel.active")
+.forEach(x=>x.classList.remove("active"));
+};
+
+const exitLarge=()=>{
+ document.body.classList.remove("large-mode");
+ status.textContent=currentUrl?"TV Channel selected":"TV Channel ရွေးချယ်ပါ";
+};
+const enterLarge=()=>{
+ document.body.classList.add("large-mode");
+ requestAnimationFrame(()=>video.scrollIntoView({block:"start",behavior:"instant"}));
+};
+document.getElementById("largeExit").onclick=exitLarge;
+document.addEventListener("keydown",e=>{if(e.key==="Escape")exitLarge();});
+document.getElementById("full").onclick=async()=>{
+ if(document.body.classList.contains("large-mode")){exitLarge();return;}
+ if(!currentUrl){status.textContent="Select a TV channel first.";return;}
+ // Native video fullscreen where the browser and embedding page permit it.
+ if(typeof video.webkitEnterFullscreen==="function" && video.webkitSupportsFullscreen){
+  try{video.webkitEnterFullscreen();return;}catch(e){}
+ }
+ const request=video.requestFullscreen || video.webkitRequestFullscreen || video.msRequestFullscreen;
+ if(request){
+  try{await request.call(video);return;}catch(e){}
+ }
+ enterLarge();
+};
+
+document.querySelectorAll("#tabs button").forEach(btn=>{
+btn.onclick=()=>{
+document.querySelectorAll("#tabs button")
+.forEach(x=>x.classList.remove("selected"));
+
+btn.classList.add("selected");
+
+const type=btn.dataset.type;
+const value=btn.dataset.value;
+
+if(type==="country")country.value=value;
+if(type==="all")country.value="all";
+
+loadChannels(type,value);
+};
+});
+
+country.addEventListener("change",()=>{
+document.querySelectorAll("#tabs button")
+.forEach(x=>x.classList.remove("selected"));
+
+loadChannels(
+country.value==="all"?"all":"country",
+country.value
+);
+});
+
+search.addEventListener("input",render);
+
+loadChannels("country","mm");
+</script>
+</body>
+</html>
