@@ -98,12 +98,14 @@ body.large-mode #largeNotice{display:block;padding:4px 8px;margin:0;color:#ffca6
 body.large-mode > :not(#player):not(#largeExit):not(#largeNotice):not(script){display:none!important}
 video:-webkit-full-screen{width:100%;height:100%;object-fit:contain;border-radius:0;background:#000}
 video:fullscreen{width:100%;height:100%;object-fit:contain;border-radius:0;background:#000}
+
+.controls{flex-wrap:wrap}.controls button{min-width:90px}button:focus-visible,a:focus-visible{outline:2px solid #ffca65;outline-offset:2px}.channel{position:relative}.channel img{max-width:100%}#savedTools{display:flex;gap:8px;flex-wrap:wrap}#savedTools button{flex:1}#more{display:block;margin:12px auto}#playStatus{text-align:center;color:#ffca65}#more[hidden]{display:none}#channels{max-height:850px}@media(max-width:600px){.controls button{font-size:12px;padding:9px}.channel{min-width:0}}
 </style>
 </head>
 <body>
 
 <h1>🔴 SHWE MYANMAR LIVE TV</h1>
-<p>မြန်မာနှင့် နိုင်ငံတကာ ရုပ်သံလိုင်းများ • V3.5</p>
+<p>မြန်မာနှင့် နိုင်ငံတကာ ရုပ်သံလိုင်းများ • V4.0</p>
 
 <video id="player" controls playsinline></video>
 <p id="largeNotice">Native full screen unavailable. Large view only.</p>
@@ -112,11 +114,11 @@ video:fullscreen{width:100%;height:100%;object-fit:contain;border-radius:0;backg
 <h3 id="now">TV Channel ရွေးချယ်ပါ</h3><div id="fallback" hidden></div>
 
 <div class="controls">
-<button id="stop">■ Stop</button>
+<button id="prev">◀ Previous</button><button id="next">Next ▶</button><button id="retry">↻ Retry</button><button id="favorite">☆ Favorite</button><button id="stop">■ Stop</button>
 <button id="full">⛶ Full Screen</button>
 </div>
 
-<div class="tabs" id="tabs">
+<div id="playStatus" role="status"></div><div id="savedTools"><button id="favorites">⭐ Favorites</button><button id="recent">🕘 Recently Watched</button></div><div class="tabs" id="tabs">
 <button data-type="country" data-value="mm" class="selected">🇲🇲 Myanmar TV</button>
 <button data-type="all">🌎 Worldwide</button>
 <button data-type="category" data-value="movies">🎬 Movies</button>
@@ -159,7 +161,7 @@ video:fullscreen{width:100%;height:100%;object-fit:contain;border-radius:0;backg
 <input id="search" placeholder="🔍 Search TV Channel...">
 
 <div id="status">Loading channels...</div>
-<div id="channels"></div>
+<div id="channels"></div><button id="more" hidden>Show more channels</button>
 <section id="external" style="margin-top:20px">
 <h3>🌐 အခြားကြည့်ရှုရန် • External websites</h3>
 <p>အောက်ပါလိုင်းများကို သက်ဆိုင်ရာ Website တွင် ဖွင့်ကြည့်နိုင်ပါသည်။</p>
@@ -203,10 +205,25 @@ let requestId=0;
 let playbackId=0;
 let currentUrl="";
 let loading=false;
+let current=null, limit=100, visible=[];
+const readSaved=k=>{try{const a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a.filter(c=>c&&typeof c.name==='string'&&typeof c.url==='string'&&c.url.startsWith('https://')):[]}catch(e){return []}};
+let favorites=readSaved('shwe-tv-favorites'),recent=readSaved('shwe-tv-recent');
+const save=(k,a)=>{try{localStorage.setItem(k,JSON.stringify(a));return true}catch(e){return false}};
+const playStatus=document.getElementById('playStatus');
+const updateFavorite=()=>document.getElementById('favorite').textContent=current&&favorites.some(c=>c.url===current.url)?'★ Favorited':'☆ Favorite';
+function savedView(a){++requestId;loading=false;channels=a.slice();limit=100;search.value='';document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('selected'));render()}
+document.getElementById('favorites').onclick=()=>savedView(favorites);
+document.getElementById('recent').onclick=()=>savedView(recent);
+document.getElementById('favorite').onclick=()=>{if(!current){playStatus.textContent='Select a channel first.';return}favorites=favorites.some(c=>c.url===current.url)?favorites.filter(c=>c.url!==current.url):[current,...favorites];if(!save('shwe-tv-favorites',favorites))playStatus.textContent='Favorites saved for this session only.';updateFavorite()};
+document.getElementById('retry').onclick=()=>{if(current)playChannel(current)};
+function stepChannel(n){if(!visible.length)return;const i=visible.findIndex(c=>c.url===currentUrl);playChannel(visible[i<0?(n>0?0:visible.length-1):(i+n+visible.length)%visible.length]);render()}
+document.getElementById('prev').onclick=()=>stepChannel(-1);document.getElementById('next').onclick=()=>stepChannel(1);
+document.getElementById('more').onclick=()=>{limit+=100;render()};
 
 async function loadChannels(type,value){
 const id=++requestId;
 channels=[];
+visible=[];limit=100;document.getElementById("more").hidden=true;
 loading=true;
 search.value="";
 grid.replaceChildren();
@@ -283,7 +300,8 @@ if(list.length===0){
 status.textContent="No channels found.";
 }
 
-for(const c of list.slice(0,500)){
+visible=list;document.getElementById("more").hidden=list.length<=limit;
+for(const c of list.slice(0,limit)){
 const card=document.createElement("button");
 
 card.className="channel";
@@ -319,8 +337,8 @@ playChannel(c);
 grid.appendChild(card);
 }
 
-if(list.length>500){
-status.textContent=list.length+" channels. Search to find more.";
+if(list.length>limit){
+status.textContent=list.length+" channels. Search or show more.";
 }
 }
 
@@ -350,17 +368,17 @@ showFallback(c);
 clearPlayer();
 
 const id=playbackId;
-currentUrl=c.url;
+currentUrl=c.url;current=c;updateFavorite();
 
 now.textContent="🔴 "+c.name;
-status.textContent="Connecting...";
+playStatus.textContent="Connecting...";
 
 const attemptPlay=()=>{
 if(id!==playbackId)return;
 
 video.play().catch(()=>{
 if(id===playbackId){
-status.textContent="Press Play on the video.";
+playStatus.textContent="Press Play on the video.";
 }
 });
 };
@@ -378,7 +396,7 @@ instance.on(Hls.Events.MANIFEST_PARSED,attemptPlay);
 
 instance.on(Hls.Events.ERROR,(event,data)=>{
 if(data.fatal && id===playbackId){
-status.textContent="Channel unavailable or blocked. Try another.";
+playStatus.textContent="Channel unavailable or blocked. Try another.";
 instance.destroy();
 if(hls===instance)hls=null;
 }
@@ -391,22 +409,23 @@ attemptPlay();
 }
 
 video.addEventListener("playing",()=>{
-status.textContent="🔴 LIVE • Now Playing";
+if(!currentUrl||!current)return;recent=[current,...recent.filter(c=>c.url!==current.url)].slice(0,30);save("shwe-tv-recent",recent);
+playStatus.textContent="🔴 LIVE • Now Playing";
 });
 
 video.addEventListener("error",()=>{
 if(currentUrl){
-status.textContent="Cannot play this channel. Try another.";
+playStatus.textContent="Cannot play this channel. Try another.";
 }
 });
 
 document.getElementById("stop").onclick=()=>{
  document.body.classList.remove("large-mode");
-currentUrl="";
+currentUrl="";current=null;updateFavorite();
 document.getElementById("fallback").hidden=true;
 clearPlayer();
 now.textContent="TV Channel ရွေးချယ်ပါ";
-status.textContent="Playback stopped";
+playStatus.textContent="Playback stopped";
 
 document.querySelectorAll(".channel.active")
 .forEach(x=>x.classList.remove("active"));
@@ -424,7 +443,7 @@ document.getElementById("largeExit").onclick=exitLarge;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")exitLarge();});
 document.getElementById("full").onclick=async()=>{
  if(document.body.classList.contains("large-mode")){exitLarge();return;}
- if(!currentUrl){status.textContent="Select a TV channel first.";return;}
+ if(!currentUrl){playStatus.textContent="Select a TV channel first.";return;}
  // Native video fullscreen where the browser and embedding page permit it.
  if(typeof video.webkitEnterFullscreen==="function" && video.webkitSupportsFullscreen){
   try{video.webkitEnterFullscreen();return;}catch(e){}
@@ -463,7 +482,7 @@ country.value
 );
 });
 
-search.addEventListener("input",render);
+search.addEventListener("input",()=>{limit=100;render()});
 
 loadChannels("country","mm");
 </script>
